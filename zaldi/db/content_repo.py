@@ -8,6 +8,7 @@ from zaldi.db.connection import IntegrityErrors, connect
 from zaldi.errors import ValidationError
 
 Row = dict
+product_edits = 0  # products written by this process; lets the search cache notice two edits within one second
 
 # Icons the frontend can draw for quick-action cards.
 ICON_NAMES = ("box", "grid", "doc", "shield", "chat", "search", "clock", "bot")
@@ -95,7 +96,7 @@ def list_rows(table: str, q: str = "", category: str = "", only_active: bool = F
     if only_active and "active" in spec.fields:
         where.append("active = 1")
     sql = f"SELECT * FROM {table}" + (" WHERE " + " AND ".join(where) if where else "") + f" ORDER BY {spec.order}"
-    with connect() as conn:
+    with connect(readonly=True) as conn:
         return [dict(r) for r in conn.execute(sql, args)]
 
 
@@ -145,6 +146,9 @@ def delete_row(table: str, row_id: int) -> bool:
 
 def _after_write(table: str) -> None:
     """Policy text feeds the FAISS index: drop it so the next search rebuilds from the database."""
+    global product_edits
+    if table == "products":
+        product_edits += 1
     if table == "policies":
         if pg.enabled():
             from zaldi.search.pgvec import invalidate

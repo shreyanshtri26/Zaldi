@@ -4,14 +4,13 @@ Queries are generated from the catalogue itself and labelled by rule (a product 
 the query names), in three flavours: plain attributes ("red cotton kurta"), Hinglish and spelling variants ("lal sari"),
 and budgets ("sherwani under 8000"). Labels are rule-made, not human-made: they test ranking consistency, not taste.
 """
-import re
 from dataclasses import replace
 from math import log2
 
 from zaldi.db import connect
 from zaldi.search import hybrid
 from zaldi.search.extract import Filters, extract_filters
-from zaldi.search.index import vector_search
+from zaldi.search.index import catalogue, vector_search
 
 K = 6
 HINGLISH = {"Saree": "sari", "Lehenga": "lehnga", "Footwear": "shoes", "Jewellery": "jewelry", "Bottomwear": "pants"}
@@ -59,10 +58,8 @@ def golden_set(products: list[dict] | None = None) -> list[dict]:
 # --- the four methods: each maps a query to a ranked list of product ids -------------------------------------------
 
 def lexical_only(query: str) -> list[int]:
-    rows = hybrid._candidates(Filters(in_stock=False))
-    terms = [t for t in re.findall(r"\w+", query.lower()) if t not in hybrid.STOPWORDS and not t.isdigit()]
-    scored = [(hybrid._lexical_score(r, terms), r["id"]) for r in rows]
-    return [pid for score, pid in sorted(scored, key=lambda x: (-x[0], x[1])) if score > 0]
+    scores = catalogue().lexical_scores(hybrid.query_terms(query))
+    return sorted(scores, key=lambda pid: (-scores[pid], pid))
 
 
 def vector_only(query: str) -> list[int]:

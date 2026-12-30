@@ -1,12 +1,13 @@
 """Hybrid product search: hard SQL filters + vector similarity (style) + lexical match (exact words), fused with RRF."""
+import logging
 import re
 from dataclasses import replace
-from difflib import get_close_matches
 
 from zaldi.db import connect
 from zaldi.search.extract import Filters
-from zaldi.search.index import vector_search
+from zaldi.search.index import catalogue, vector_search
 
+log = logging.getLogger(__name__)
 RRF_K = 60
 STOPWORDS = set("a an the and or for of in on with to me my i is are do you have any show find want need looking look "
                 "please some something under below above over than less more rs rupees budget size kya hai ka ke ki "
@@ -49,56 +50,57 @@ def _where(f: Filters) -> tuple[str, list]:
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", args
 
 
-def _candidates(f: Filters) -> list[dict]:
+def _candidates(f: Filters) -> dict[int, int]:
+    """``{product id: price}`` for everything that passes the filters, read live."""
     where, args = _where(f)
     with connect(readonly=True) as conn:
-        return [dict(r) for r in conn.execute(f"SELECT * FROM products{where} ORDER BY id", args)]
+        return {r["id"]: r["price"] for r in conn.execute(f"SELECT id, price FROM products{where} ORDER BY id", args)}
 
 
-def _lexical_score(row: dict, terms: list[str]) -> float:
-    weighted = (("product_name", 3), ("brand", 2), ("category", 2), ("color", 2), ("material", 1.5), ("description", 1))
-    score = 0.0
-    for field, weight in weighted:
-        words = set(re.findall(r"\w+", (row.get(field) or "").lower()))
-        score += weight * sum(1 for t in terms if t in words or (len(t) > 3 and (t.rstrip("s") in words or get_close_matches(t, words, 1, 0.8))))  # typos: "anarkli" ~ "anarkali"
-    return score
-
-
-def _named(query: str) -> list[dict]:
-    """In-stock products whose whole name appears in the query."""
-    text = " " + " ".join(re.findall(r"\w+", query.lower())) + " "
+def _rows(ids: list[int]) -> list[dict]:
+    """Full product rows, in the order of ``ids``."""
+    if not ids:
+        return []
     with connect(readonly=True) as conn:
-        rows = [dict(r) for r in conn.execute("SELECT * FROM products WHERE stock_quantity > 0 ORDER BY id")]
-    return [r for r in rows if " " + " ".join(re.findall(r"\w+", r["product_name"].lower())) + " " in text]
+        found = {r["id"]: dict(r) for r in conn.execute(f"SELECT * FROM products WHERE id IN ({','.join('?' * len(ids))})", ids)}
+    return [found[i] for i in ids if i in found]
+
+
+def query_terms(query: str) -> list[str]:
+    return [t for t in re.findall(r"\w+", query.lower()) if t not in STOPWORDS and not t.isdigit()]
 
 
 def search(query: str, filters: Filters, limit: int = 6) -> tuple[list[dict], list[str]]:
     """Best ``limit`` products for ``query`` under ``filters``, plus the names of any filters dropped to find matches."""
-    named = _named(query)  # the shopper typed a product's name: that product first, whatever category words in it matched
-    rest, dropped = _search(query, filters, limit)
-    return (named + [r for r in rest if r["id"] not in {n["id"] for n in named}])[:limit], dropped
+    text = catalogue()
+    named = text.named_in(query)[:limit]  # the shopper typed a product's name: that product first, whatever category words in it matched
+    ranked, dropped = _search(query, filters, text)
+    rows = _rows(list(dict.fromkeys(named + ranked[:limit])))
+    return [r for r in rows if r["id"] in ranked[:limit] or r["stock_quantity"] > 0][:limit], dropped
 
 
-def _search(query: str, filters: Filters, limit: int) -> tuple[list[dict], list[str]]:
+def _search(query: str, filters: Filters, text) -> tuple[list[int], list[str]]:
     dropped: list[str] = []
-    rows = _candidates(filters)
+    prices = _candidates(filters)
     for name in RELAX_ORDER:
-        if rows or not getattr(filters, name):
+        if prices or not getattr(filters, name):
             continue
         filters = replace(filters, **{name: type(getattr(filters, name))()})
         dropped.append(name)
-        rows = _candidates(filters)
-    if not rows:
+        prices = _candidates(filters)
+    if not prices:
         return [], dropped
 
-    by_id = {r["id"]: r for r in rows}
-    vector_rank = {pid: i for i, pid in enumerate(p for p in vector_search(query) if p in by_id)}
-    terms = [t for t in re.findall(r"\w+", query.lower()) if t not in STOPWORDS and not t.isdigit()]
-    scores = {r["id"]: _lexical_score(r, terms) for r in rows}
-    lexical_rank = {pid: i for i, pid in enumerate(sorted((p for p in scores if scores[p] > 0), key=lambda p: -scores[p]))}
+    try:
+        nearest = vector_search(query)
+    except Exception:  # embedding model rate limited or down: keywords and filters still answer
+        log.warning("vector search failed; using keywords only", exc_info=True)
+        nearest = []
+    vector_rank = {pid: i for i, pid in enumerate(p for p in nearest if p in prices)}
+    scores = {pid: s for pid, s in text.lexical_scores(query_terms(query)).items() if pid in prices}
+    lexical_rank = {pid: i for i, pid in enumerate(sorted(scores, key=lambda p: (-scores[p], p)))}
 
     def fused(pid: int) -> float:
         return sum(1 / (RRF_K + rank[pid]) for rank in (vector_rank, lexical_rank) if pid in rank)
 
-    ordered = sorted(by_id, key=lambda pid: (-fused(pid), by_id[pid]["price"], pid))
-    return [by_id[pid] for pid in ordered[:limit]], dropped
+    return sorted(prices, key=lambda pid: (-fused(pid), prices[pid], pid)), dropped

@@ -5,6 +5,7 @@ import { useToast } from "../../shared/context/ToastContext.jsx";
 import Drawer from "../../shared/components/Drawer.jsx";
 import Icon from "../../shared/components/Icon.jsx";
 import { hue, inr } from "../../shared/utils/format.js";
+import { fuzzyFilter } from "../../shared/utils/fuzzy.js";
 import StockBadge from "./StockBadge.jsx";
 
 const FIELDS = [
@@ -38,6 +39,7 @@ function PhotoUpload({ url, token, onUploaded }) {
   );
 }
 
+const PAGE = 100; // rows drawn at a time: thousands at once freeze the browser
 const SORTS = {
   name: ["Name", (a, b) => a.product_name.localeCompare(b.product_name)],
   priceUp: ["Price: low to high", (a, b) => a.price - b.price],
@@ -52,6 +54,7 @@ export default function ProductsView({ initialQuery = "" }) {
   const [cat, setCat] = useState("All");
   const [sort, setSort] = useState("name");
   const [view, setView] = useState(() => { try { return localStorage.getItem("zaldi_pview") || "table"; } catch { return "table"; } });
+  const [limit, setLimit] = useState(PAGE);
   const [form, setForm] = useState(null); // null closed, {} new, row = editing
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -62,12 +65,11 @@ export default function ProductsView({ initialQuery = "" }) {
 
   const cats = useMemo(() => ["All", ...new Set((rows || []).map((r) => r.category).filter(Boolean))], [rows]);
   const shown = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return (rows || [])
-      .filter((r) => (cat === "All" || r.category === cat) &&
-        (!t || [r.product_name, r.brand, r.color, r.description, r.product_code].some((v) => (v || "").toLowerCase().includes(t))))
+    const inCategory = (rows || []).filter((r) => cat === "All" || r.category === cat);
+    return [...fuzzyFilter(inCategory, q, (r) => [r.product_name, r.category, r.brand, r.color, r.description, r.product_code].join(" "))]
       .sort(SORTS[sort][1]);
   }, [rows, q, cat, sort]);
+  useEffect(() => { setLimit(PAGE); }, [q, cat, sort]);
 
   async function save() {
     setSaving(true); setError("");
@@ -112,7 +114,7 @@ export default function ProductsView({ initialQuery = "" }) {
       {shown.length > 0 && view === "table" && (
         <div className="table-wrap"><table>
           <thead><tr><th>Product</th><th>Category</th><th className="num">Price</th><th>Stock</th><th /></tr></thead>
-          <tbody>{shown.map((r) => (
+          <tbody>{shown.slice(0, limit).map((r) => (
             <tr key={r.id}>
               <td><div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 {r.image_url ? <img src={r.image_url} alt="" loading="lazy" style={{ width: 40, height: 40, borderRadius: 6, objectFit: "cover", flex: "none" }} /> : null}
@@ -123,7 +125,7 @@ export default function ProductsView({ initialQuery = "" }) {
         </table></div>
       )}
       {shown.length > 0 && view === "grid" && (
-        <div className="pgrid">{shown.map((r) => (
+        <div className="pgrid">{shown.slice(0, limit).map((r) => (
           <article className="pcard" key={r.id}>
             <div className="thumb" style={r.image_url ? undefined : { background: `linear-gradient(135deg, hsl(${hue(r.category)} 45% 38%), hsl(${hue(r.product_name)} 50% 52%))` }}>
               {r.image_url ? <img src={r.image_url} alt={r.product_name} loading="lazy" /> : r.product_name[0]}
@@ -132,6 +134,8 @@ export default function ProductsView({ initialQuery = "" }) {
             <div className="foot"><span className="price">{inr(r.price)}</span>{actions(r)}</div>
           </article>))}</div>
       )}
+
+      {shown.length > limit && <button className="btn" style={{ marginTop: 16 }} onClick={() => setLimit(limit + PAGE)}>Show more ({shown.length - limit} left)</button>}
 
       {form && (
         <Drawer title={form.id ? "Edit product" : "Add product"} onClose={() => setForm(null)} onSubmit={save} saving={saving}>

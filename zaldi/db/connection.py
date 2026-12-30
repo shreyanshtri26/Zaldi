@@ -32,7 +32,7 @@ def connect(readonly: bool = False, store: str | None = None) -> Iterator[sqlite
     (sqlite3's own ``with`` never closes the connection, which locks the file on Windows.)
     """
     if pg.enabled():
-        with pg.connect(store) as pg_conn:
+        with pg.connect(store, readonly) as pg_conn:
             yield pg_conn
         return
     path = stores.db_path(store)

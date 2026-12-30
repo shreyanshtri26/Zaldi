@@ -4,6 +4,7 @@ venv/
 node_modules/
 frontend/dist/
 data/zaldi.db
+data/demo/
 data/policy_index/
 models/opendaisy/
 *.bin

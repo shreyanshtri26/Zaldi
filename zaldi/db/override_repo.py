@@ -16,7 +16,7 @@ def _column(table: str) -> str:
 
 def get_overrides(table: str) -> dict[str, str]:
     column = _column(table)
-    with connect() as conn:
+    with connect(readonly=True) as conn:
         return {r[column]: r["content" if table == "prompts" else "value"]
                 for r in conn.execute(f"SELECT * FROM {table}")}
 

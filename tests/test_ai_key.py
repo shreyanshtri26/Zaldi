@@ -141,6 +141,7 @@ class FakeChat:
 @pytest.fixture
 def chat_classes(monkeypatch):
     FakeChat.made.clear()
+    models._llm_for.cache_clear()  # clients are reused between calls; start without any
     monkeypatch.setattr(langchain_google_genai, "ChatGoogleGenerativeAI", type("G", (FakeChat,), {}))
     monkeypatch.setattr(langchain_groq, "ChatGroq", type("Q", (FakeChat,), {}))
     return FakeChat.made

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listItems } from "../../api/client.js";
+import { fuzzyFilter } from "../../shared/utils/fuzzy.js";
 
 // Ctrl/Cmd+K: client-side search across products and policies (fetched once when opened).
 export default function SearchDialog({ onClose, onPick }) {
@@ -18,8 +19,7 @@ export default function SearchDialog({ onClose, onPick }) {
   }, []);
 
   const hits = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return (t ? items.filter((x) => (x.title + " " + x.sub).toLowerCase().includes(t)) : items).slice(0, 8);
+    return fuzzyFilter(items, q, (x) => `${x.title} ${x.sub}`).slice(0, 8);
   }, [items, q]);
   useEffect(() => { setI(0); }, [q]);
 

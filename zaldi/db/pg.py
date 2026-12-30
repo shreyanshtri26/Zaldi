@@ -169,8 +169,9 @@ class Connection:
 
 
 @contextmanager
-def connect(store: str | None = None):
-    """A pooled connection pointed at the store's schema. Commits on success, rolls back on error, always returns to the pool."""
+def connect(store: str | None = None, readonly: bool = False):
+    """A pooled connection pointed at the store's schema. Commits on success, rolls back on error, always returns to the pool.
+    ``readonly`` runs in autocommit: one round trip per query instead of BEGIN, query, COMMIT against a remote database."""
     from psycopg import errors  # noqa: F401  (imported here so SQLite-only installs never need psycopg)
 
     from zaldi import stores
@@ -179,14 +180,21 @@ def connect(store: str | None = None):
     base = config.PG_SCHEMA
     path = f'"{schema_name(store)}", "{base}"' if store != stores.DEFAULT else f'"{base}"'
     with _get_pool().connection() as raw:
-        raw.execute(f"SET search_path TO {path}, public")
+        raw.autocommit = readonly  # client-side switch on an idle connection: free
         try:
+            if getattr(raw, "_zaldi_path", None) != path:  # pooled connections keep their path: skip a round trip per query
+                raw.execute(f"SET search_path TO {path}, public")
+                raw._zaldi_path = path
             yield Connection(raw)
         except Exception:
+            raw._zaldi_path = None  # the rollback may undo a SET made in this transaction
             raw.rollback()
             raise
         else:
             raw.commit()
+        finally:
+            if not raw.closed:
+                raw.autocommit = False  # other pool users (schema setup) rely on transactions
 
 
 def ensure_schema(store: str) -> None:

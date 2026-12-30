@@ -8,7 +8,7 @@ FIELDS = ("max_price", "brand", "exclude_brands", "size", "gender")
 
 
 def get_preferences(session_id: str) -> dict:
-    with connect() as conn:
+    with connect(readonly=True) as conn:
         row = conn.execute("SELECT * FROM preferences WHERE session_id = ?", (session_id,)).fetchone()
     return {k: row[k] for k in FIELDS} if row else dict.fromkeys(FIELDS)
 

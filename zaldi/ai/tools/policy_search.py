@@ -40,6 +40,9 @@ def _pg_vectorstore():
     return pgvec.PgVectorStore.build("policies", chunks, get_embeddings(), fp)
 
 
+_loaded: dict[tuple[str, str, int], FAISS] = {}  # (index dir, embedding space, file mtime) -> index in memory
+
+
 def get_vectorstore() -> FAISS:
     """Load the FAISS index, or build it from the policies table (it is deleted whenever policies change)."""
     if pg.enabled():
@@ -48,7 +51,11 @@ def get_vectorstore() -> FAISS:
     index_dir = str(folder)
     marker = folder / "embedding.id"
     if (folder / "index.faiss").exists() and marker.exists() and marker.read_text() == embedding_id():
-        return FAISS.load_local(index_dir, get_embeddings(), allow_dangerous_deserialization=True)
+        key = (index_dir, embedding_id(), (folder / "index.faiss").stat().st_mtime_ns)  # a rebuilt index has a new mtime
+        if key not in _loaded:
+            _loaded[key] = FAISS.load_local(index_dir, get_embeddings(), allow_dangerous_deserialization=True)
+        _loaded[key].embedding_function = get_embeddings()  # the store's API key may have changed since
+        return _loaded[key]
     splitter = RecursiveCharacterTextSplitter(chunk_size=800, chunk_overlap=120)
     chunks = [Document(page_content=f"{p['title']}\n{part}", metadata={"title": p["title"]})
               for p in content_repo.list_rows("policies") for part in splitter.split_text(p["content"])]

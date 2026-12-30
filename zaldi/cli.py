@@ -1,6 +1,7 @@
 """Command line: ``python -m zaldi`` (terminal chat) and ``python -m zaldi ingest`` (rebuild the product index),
 ``python -m zaldi migrate`` (copy SQLite data into Postgres), ``python -m zaldi evals [retrieval|redteam|agent|all] [--write]``,
-and ``python -m zaldi import-images <folder>`` (link photos named after product codes)."""
+``python -m zaldi import-images <folder>`` (link photos named after product codes),
+and ``python -m zaldi demo-data <per category>`` (made-up products to try the shop at a realistic size; ``--remove`` deletes them)."""
 import sys
 
 from zaldi.db import init_db
@@ -25,6 +26,16 @@ def main() -> None:
         from zaldi.search.ingest import ingest
 
         print(f"Indexed {ingest()} products.")
+    elif sys.argv[1:2] == ["demo-data"]:
+        from zaldi.db import demo_catalogue
+
+        init_db()
+        if "--remove" in sys.argv:
+            print(f"Removed {demo_catalogue.remove()} demo products.")
+        elif len(sys.argv) > 2 and sys.argv[2].isdigit() and 1 <= int(sys.argv[2]) <= demo_catalogue.MAX_PER_CATEGORY:
+            print(f"Added {demo_catalogue.load(int(sys.argv[2]))} demo products. Now run: python -m zaldi ingest")
+        else:
+            sys.exit(f"usage: python -m zaldi demo-data <1-{demo_catalogue.MAX_PER_CATEGORY} per category> | --remove")
     elif sys.argv[1:2] == ["migrate"]:
         from zaldi.db.migrate import migrate_all
         from zaldi.errors import ValidationError

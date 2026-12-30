@@ -74,9 +74,12 @@ def _amount(number: str, unit: str | None) -> int:
     return int(value)
 
 
-def _vocab(column: str) -> list[str]:
+def _vocab() -> dict[str, list[str]]:
+    """The distinct words the catalogue uses, per column, in one query (each query is a network round trip on Postgres)."""
+    columns = ("category", "brand", "color", "material")
     with connect(readonly=True) as conn:
-        return [r[0] for r in conn.execute(f"SELECT DISTINCT {column} FROM products WHERE {column} IS NOT NULL")]
+        rows = [dict(r) for r in conn.execute(f"SELECT DISTINCT {', '.join(columns)} FROM products")]
+    return {c: sorted({r[c] for r in rows if r[c] is not None}) for c in columns}
 
 
 def _phrase_matches(text: str, phrases: dict[str, str]) -> list[str]:
@@ -104,16 +107,16 @@ def _prices(text: str) -> tuple[int | None, int | None]:
 
 
 def extract_filters(query: str) -> Filters:
-    text = _norm(query)
+    text, vocab = _norm(query), _vocab()
 
-    categories = {_norm(c): c for c in _vocab("category")} | {k: v for k, v in CATEGORY_SYNONYMS.items()}
+    categories = {_norm(c): c for c in vocab["category"]} | {k: v for k, v in CATEGORY_SYNONYMS.items()}
     category = next(iter(_phrase_matches(text, categories)), None)
 
-    brands = {_norm(b): b for b in _vocab("brand")}
+    brands = {_norm(b): b for b in vocab["brand"]}
     brand = next(iter(_phrase_matches(text, brands)), None)
 
-    color_words = {w for c in _vocab("color") for w in _norm(c).split()} - GENERIC_WORDS
-    color_phrases = {_norm(c): _norm(c) for c in _vocab("color") if " " in c}
+    color_words = {w for c in vocab["color"] for w in _norm(c).split()} - GENERIC_WORDS
+    color_phrases = {_norm(c): _norm(c) for c in vocab["color"] if " " in c}
     words = [COLOR_SYNONYMS.get(w, w) for w in text.split()]
     color_text = " ".join(words)
     colors = _phrase_matches(color_text, color_phrases)
@@ -121,7 +124,7 @@ def extract_filters(query: str) -> Filters:
         color_text = color_text.replace(phrase, " ")
     colors += [w for w in color_text.split() if w in color_words]
 
-    material_words = {w for m in _vocab("material") for w in _norm(m).split()} - GENERIC_WORDS - color_words
+    material_words = {w for m in vocab["material"] for w in _norm(m).split()} - GENERIC_WORDS - color_words
     materials = [w for w in text.split() if w in material_words]
 
     genders: list[str] = []

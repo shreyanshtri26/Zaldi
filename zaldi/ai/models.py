@@ -22,7 +22,12 @@ def get_llm(provider: str | None = None, model: str | None = None):
 
     provider = provider or ai_key.effective_provider()
     model = model or ai_key.chosen_model(provider) or ai_key.default_model(provider)
-    key = ai_key.key_for(provider)
+    return _llm_for(provider, model, ai_key.key_for(provider))
+
+
+@lru_cache(maxsize=16)
+def _llm_for(provider: str, model: str, key: str | None):
+    """Building a client takes about a second, so keep one per (provider, model, key); a changed key gets a new one."""
     if provider == "groq":
         from langchain_groq import ChatGroq
 
@@ -84,13 +89,28 @@ def embedding_id() -> str:
     return "local" if provider == "local" else f"{provider}:{config.EMBEDDING_MODEL}"
 
 
+class CachedQueryEmbeddings(Embeddings):
+    """Remembers query vectors: one message is embedded by the router, product search and policy search, so with a remote
+    model this turns three network calls into one."""
+
+    def __init__(self, inner: Embeddings):
+        self.inner = inner
+        self._query = lru_cache(maxsize=1024)(lambda text: tuple(inner.embed_query(text)))
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return self.inner.embed_documents(texts)
+
+    def embed_query(self, text: str) -> list[float]:
+        return list(self._query(text))
+
+
 @lru_cache(maxsize=4)
 def _embeddings_for(provider: str, model: str, api_key: str | None):
     if provider == "local":
-        return HashingEmbeddings()
+        return HashingEmbeddings()  # local hashing is microseconds: nothing to cache
     from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
-    return GoogleGenerativeAIEmbeddings(model=model, google_api_key=api_key)
+    return CachedQueryEmbeddings(GoogleGenerativeAIEmbeddings(model=model, google_api_key=api_key))
 
 
 def get_embeddings():
