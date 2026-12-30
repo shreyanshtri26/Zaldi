@@ -42,7 +42,7 @@ function ChatScreen() {
   const [adding, setAdding] = useState(null);
   const toast = useToast();
   const { settings } = useSiteConfig();
-  const { token, logout } = useAuth(); // the admin link is shown only while an admin is signed in
+  const { token, logout } = useAuth();
 
   useEffect(() => { getCart().then(setCart).catch(() => {}); }, []);
 
@@ -77,7 +77,7 @@ function ChatScreen() {
       if (r.cart) setCart(r.cart);
       append(chatId, {
         role: "bot", text: r.response, route: r.type, ms: Date.now() - startedAt, at: Date.now(), steps: r.steps, quickReplies: r.quick_replies, chatId: r.chat_id,
-        products: r.products, relaxed: r.relaxed, action: r.action, cartCount: r.cart?.item_count,
+        products: r.products, relaxed: r.relaxed, applied: r.applied, action: r.action, cartCount: r.cart?.item_count,
       });
       if (r.action === "collect_address") setPanel("address");
     } catch (e) {
@@ -121,7 +121,9 @@ function ChatScreen() {
         <button className="nav-btn cart-btn" aria-label={`Cart, ${cart.item_count} items`} data-tip="Cart" onClick={() => setPanel("cart")}>
           <Icon name="cart" size={20} />{cart.item_count > 0 && <b key={cart.item_count} className="badge pop">{cart.item_count}</b>}
         </button>
-        {token && <a className="nav-btn" href="/admin" aria-label="Admin panel" data-tip="Admin"><Icon name="grid" size={20} /></a>}
+        {(token || window.self === window.top) && ( // not inside another site's embedded chat, where shoppers have no use for it
+          <a className="nav-btn admin-link" href="/admin"><Icon name={token ? "grid" : "shield"} size={18} /><span>{token ? "Admin panel" : "Admin login"}</span></a>
+        )}
       </div>
     </>
   );

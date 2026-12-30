@@ -15,13 +15,17 @@ RETURNABLE = "confirmed"
 
 def list_orders(session_id: str, limit: int = 5) -> list[dict]:
     with connect() as conn:
-        rows = conn.execute("SELECT id, status, summary, created_at FROM orders WHERE session_id=? AND status IN ('confirmed','pending') "
+        rows = conn.execute("SELECT * FROM orders WHERE session_id=? AND status IN ('confirmed','pending') "
                             "ORDER BY created_at DESC LIMIT ?", (session_id, limit)).fetchall()
+    from zaldi.services.orders import STAGES
+
     out = []
     for r in rows:
         s = json.loads(r["summary"])
+        steps = json.loads(r["tracking"] or "[]")
         out.append({"order_id": r["id"], "status": r["status"], "placed": r["created_at"], "total": s["totals"]["total"],
-                    "items": [f"{i['quantity']} x {i['product_name']}" for i in s["items"]]})
+                    "items": [f"{i['quantity']} x {i['product_name']}" for i in s["items"]]}
+                   | ({"delivery": dict(STAGES)[steps[-1]["stage"]]} if steps else {}))
     return out
 
 

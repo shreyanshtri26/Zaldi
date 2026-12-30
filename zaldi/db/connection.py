@@ -17,7 +17,7 @@ try:  # the exception to catch for "this row breaks a rule" on either database
 except ImportError:  # SQLite-only install
     IntegrityErrors = (sqlite3.IntegrityError,)
 
-MIGRATIONS = [("products", "image_url", "TEXT"), ("chat_logs", "steps", "TEXT"),
+MIGRATIONS = [("products", "image_url", "TEXT"), ("orders", "tracking", "TEXT"), ("chat_logs", "steps", "TEXT"),
               ("chat_logs", "latency_ms", "INTEGER"), ("chat_logs", "input_tokens", "INTEGER"), ("chat_logs", "output_tokens", "INTEGER"),
               ("chat_logs", "cost_usd", "REAL"), ("chat_logs", "model", "TEXT"), ("chat_logs", "variant", "TEXT"), ("chat_logs", "checked", "TEXT"),
               ("admin_users", "auth_version", "INTEGER NOT NULL DEFAULT 0"), ("admin_users", "reset_nonce", "TEXT"), ("admin_users", "totp_secret", "TEXT"),

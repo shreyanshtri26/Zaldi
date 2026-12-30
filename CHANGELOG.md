@@ -6,6 +6,12 @@ releases yet, so changes are grouped by theme, newest first.
 ## Unreleased
 
 ### Added
+-   **Order tracking:** a full confirmation screen, *My orders* in the cart and a delivery timeline. The store moves each order along in
+    Admin -> Orders; shoppers only see orders placed from their own browser.
+-   **Shopping preferences say when they are used:** replies name the saved preferences that shaped them, brands are picked from a list, free
+    size fits every size, and a saved budget that rules everything out is lifted and mentioned.
+-   **Admin login** button in the shop's top bar, and typo-tolerant search in the admin portal.
+-   **Demo catalogue:** `python -m zaldi demo-data <per category>` then `python -m zaldi ingest`; `demo-data --remove` deletes it.
 -   **Amazon and Flipkart connectors checked against the official reference pages:** Amazon's real link field (`detailPageURL`; without it
     every card would have lost its buy link), the buy-box price, regional token address chosen from the marketplace, `sortBy` and
     `minPrice`/`maxPrice`; Flipkart's `productInfoList` response, the `1.0/product.json` lookup, attributes, special prices and the legacy

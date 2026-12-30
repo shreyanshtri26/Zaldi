@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { applyCoupon, cancelCheckout, confirmCheckout, prepareCheckout, removeFromCart, setCartQuantity } from "../../api/client.js";
+import { applyCoupon, cancelCheckout, confirmCheckout, listOrders, prepareCheckout, removeFromCart, setCartQuantity, trackOrder } from "../../api/client.js";
 import Icon from "../../shared/components/Icon.jsx";
+import { OrderList, OrderPlaced, TrackOrder } from "./OrderViews.jsx";
 import { inr } from "../../shared/utils/format.js";
 
 const FIELDS = [["full_name", "Full name", "name"], ["phone", "Mobile number", "tel"], ["line1", "Address", "street-address"],
   ["city", "City", "address-level2"], ["state", "State", "address-level1"], ["pincode", "PIN code", "postal-code"]];
+const TITLES = { cart: "Your cart", address: "Delivery details", preparing: "Preparing your order", review: "Review and confirm", done: "Order placed", orders: "My orders", track: "Track order" };
 const PREP_STEPS = ["Opening checkout in a secure browser", "Filling in your delivery details", "Stopping before payment"];
 
 function Totals({ t }) {
@@ -28,6 +30,8 @@ export default function CartPanel({ cart, onCart, onClose, startAt = "cart" }) {
   const [error, setError] = useState("");
   const [coupon, setCoupon] = useState("");
   const [prep, setPrep] = useState(0);
+  const [orders, setOrders] = useState(null); // placed orders, loaded when "My orders" is opened
+  const [placed, setPlaced] = useState(null); // the placed order on screen (just placed, or being tracked)
 
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -51,8 +55,11 @@ export default function CartPanel({ cart, onCart, onClose, startAt = "cart" }) {
   };
   const confirm = async () => {
     const done = await run(() => confirmCheckout(order.token));
-    if (done) { setOrder({ ...order, ...done }); setStep("done"); onCart({ ...cart, items: [], item_count: 0, subtotal: 0, discount: 0, shipping: 0, total: 0 }); }
+    if (done) { setPlaced(done.order); setStep("done"); onCart({ ...cart, items: [], item_count: 0, subtotal: 0, discount: 0, shipping: 0, total: 0 }); }
   };
+  const openOrders = () => { setOrders(null); setStep("orders"); run(listOrders).then((all) => setOrders(all || [])); };
+  // Show what is known at once, then the latest stage from the store.
+  const track = (o) => { setPlaced(o); setStep("track"); run(() => trackOrder(o.order_id)).then((fresh) => fresh && setPlaced(fresh)); };
   const cancel = async () => { await run(() => cancelCheckout(order.token)); setOrder(null); setStep("cart"); };
 
   return (
@@ -60,8 +67,8 @@ export default function CartPanel({ cart, onCart, onClose, startAt = "cart" }) {
       <div className="overlay" onClick={onClose} />
       <aside className="drawer cart-panel" role="dialog" aria-label="Your cart">
         <header>
-          {step === "cart" ? "Your cart" : step === "address" ? "Delivery details" : step === "review" ? "Review and confirm" : step === "done" ? "Order placed" : "Preparing your order"}
-          <span className="spacer" /><button className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
+          {TITLES[step]}
+          <span className="spacer" />{step === "cart" && <button className="btn ghost sm" onClick={openOrders}><Icon name="box" size={15} /> My orders</button>}<button className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
         </header>
         <div className="cart-body">
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -130,16 +137,18 @@ export default function CartPanel({ cart, onCart, onClose, startAt = "cart" }) {
             </>
           )}
 
-          {step === "done" && order && (
-            <div className="approval ok"><b><Icon name="check" size={15} /> Order {order.order_id} confirmed</b><p>{order.message}</p></div>
-          )}
+          {step === "done" && <OrderPlaced order={placed} Totals={Totals} />}
+          {step === "orders" && <OrderList orders={orders} onOpen={track} />}
+          {step === "track" && <TrackOrder order={placed} Totals={Totals} />}
         </div>
 
         <footer>
           {step === "cart" && cart.items.length > 0 && <button className="btn" onClick={() => setStep("address")}>Checkout · {inr(cart.total)}</button>}
           {step === "address" && <><button type="button" className="btn ghost" onClick={() => setStep("cart")}>Back</button><button className="btn" form="address-form">Prepare my order</button></>}
           {step === "review" && <><button className="btn ghost" onClick={cancel}>Cancel</button><button className="btn" onClick={confirm}>Confirm order · {inr(order.totals.total)}</button></>}
-          {step === "done" && <button className="btn" onClick={onClose}>Done</button>}
+          {step === "done" && <><button className="btn ghost" onClick={onClose}>Continue shopping</button><button className="btn" onClick={() => track(placed)}>Track order</button></>}
+          {step === "orders" && <button className="btn ghost" onClick={() => { setError(""); setStep("cart"); }}>Back to cart</button>}
+          {step === "track" && <><button className="btn ghost" onClick={openOrders}>All orders</button><button className="btn" onClick={() => track(placed)}>Refresh</button></>}
         </footer>
       </aside>
     </>

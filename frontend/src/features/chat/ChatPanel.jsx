@@ -32,6 +32,7 @@ function Reply({ message, onAdd, onSetQty, cartQty, addingId, onOpenCart, onSend
         <div className={`reply${message.error ? " error" : ""}`}><Typed text={message.text} animate={animate} onDone={() => setDone(true)} /></div>
         {message.adminPrompt && showReplies && <AdminPrompt />}
         {done && <ProductCards products={message.products} onAdd={onAdd} onSetQty={onSetQty} cartQty={cartQty} busyId={addingId} />}
+        {done && message.applied?.length > 0 && <p className="applied"><Icon name="sliders" size={14} /> Your preferences: {message.applied.join(" · ")}</p>}
         {done && message.route === "cart" && message.cartCount > 0 && <button className="btn ghost sm cta" onClick={() => onOpenCart("cart")}><Icon name="cart" size={15} /> View cart</button>}
         {done && message.action === "collect_address" && <button className="btn sm cta" onClick={() => onOpenCart("address")}>Enter delivery details</button>}
         {done && showReplies && message.quickReplies?.length > 0 && (

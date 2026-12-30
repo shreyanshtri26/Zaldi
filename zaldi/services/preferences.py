@@ -4,6 +4,7 @@ from zaldi.errors import ValidationError
 from zaldi.search.extract import Filters
 
 GENDERS = ("Men", "Women", "Boys", "Girls")
+SAVED_BUDGET = "your saved budget"
 FIELDS = ("max_price", "brand", "exclude_brands", "size", "gender")
 
 
@@ -33,6 +34,29 @@ def save_preferences(session_id: str, data: dict) -> dict:
             "updated_at=CURRENT_TIMESTAMP",
             (session_id, *(clean[k] for k in FIELDS)))
     return get_preferences(session_id)
+
+
+def brands() -> list[str]:
+    """The brands this store sells, for the preferences form."""
+    with connect(readonly=True) as conn:
+        return [r["brand"] for r in conn.execute("SELECT DISTINCT brand FROM products WHERE brand IS NOT NULL AND brand <> '' ORDER BY brand")]
+
+
+def applied(session_id: str, asked: Filters, relaxed=()) -> list[str]:
+    """The saved preferences that shaped a search, in words. What the message itself asked for wins, so it is left out."""
+    p = get_preferences(session_id)
+    out = []
+    if p["gender"] and not asked.genders and "genders" not in relaxed:
+        out.append(f"for {p['gender'].lower()}")
+    if p["max_price"] is not None and asked.max_price is None and SAVED_BUDGET not in relaxed:
+        out.append(f"under Rs. {p['max_price']:,}")
+    if p["size"] and not asked.size and "size" not in relaxed:
+        out.append(f"size {p['size']}")
+    if p["brand"] and not asked.brand and "brand" not in relaxed:
+        out.append(f"only {p['brand']}")
+    if p["exclude_brands"]:
+        out.append(f"without {p['exclude_brands']}")
+    return out
 
 
 def preference_filters(session_id: str) -> Filters:

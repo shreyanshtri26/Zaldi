@@ -156,3 +156,8 @@ export const testStore = (token) => request("/admin/store/test", { method: "POST
 export const getPrompts = (token) => request("/admin/prompts", { token });
 export const savePrompt = (name, content, token) => request(`/admin/prompts/${name}`, { method: "PUT", body: { content }, token });
 export const resetPrompt = (name, token) => request(`/admin/prompts/${name}`, { method: "DELETE", token });
+export const listOrders = () => request("/orders");
+export const trackOrder = (id) => request(`/orders/${id}`);
+export const listOrdersAdmin = (token) => request("/admin/orders", { token });
+export const setOrderStage = (id, stage, token) => request(`/admin/orders/${id}`, { method: "PUT", body: { stage }, token });
+export const getBrands = () => request("/brands");

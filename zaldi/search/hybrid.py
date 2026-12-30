@@ -45,7 +45,7 @@ def _where(f: Filters) -> tuple[str, list]:
         clauses.append("(LOWER(material) LIKE ? OR LOWER(product_name) LIKE ?)")
         args += [f"%{word}%"] * 2
     if f.size:
-        clauses.append("(',' || REPLACE(LOWER(size), ' ', '') || ',') LIKE ?")
+        clauses.append("((',' || REPLACE(LOWER(size), ' ', '') || ',') LIKE ? OR LOWER(size) = 'free size')")  # free size fits everyone
         args.append(f"%,{f.size.lower().replace(' ', '')},%")
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", args
 

@@ -55,3 +55,5 @@ details[open] > .nav-btn { background: var(--surface-3); color: var(--ink); }
 .topbar.raised .chat-title { min-width: 0; }
 
 .topbar.raised .chat-title { animation: fade 240ms ease both; }
+.nav-btn.admin-link { display: inline-flex; align-items: center; justify-content: center; width: auto; gap: 7px; padding: 0 12px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+@media (max-width: 640px) { .nav-btn.admin-link { padding: 0 10px; } .nav-btn.admin-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

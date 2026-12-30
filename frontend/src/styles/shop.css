@@ -73,3 +73,29 @@ body:has(.prefs-menu[open])::before { opacity: 1; pointer-events: auto; }
 .p-foot .qty button:disabled { color: var(--disabled); cursor: default; } .p-foot .qty span { min-width: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .p-rating { display: inline-block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--accent); } .p-rating small { color: var(--muted); font-weight: 400; }
+
+/* ---------- Orders: placed, tracking, list ---------- */
+.order-hero { display: grid; justify-items: center; gap: 6px; padding: 18px 0 6px; text-align: center; }
+.order-hero h2 { margin: 8px 0 0; font: 700 22px/1.2 var(--font-display); letter-spacing: -.02em; } .order-hero p { margin: 0 0 6px; color: var(--muted); }
+.order-tick { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok-line); animation: tick 480ms cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes tick { from { transform: scale(.5); opacity: 0; } }
+.order-no { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface-2); color: var(--ink); font-size: 13px; }
+.order-no span { color: var(--muted); } .order-no span:empty { display: none; } .order-no b { font-variant-numeric: tabular-nums; } .order-no:hover { border-color: var(--accent); }
+.order-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; } .order-head small { color: var(--muted); }
+.order-eta { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); color: var(--accent); }
+.order-eta div { flex: 1; } .order-eta div span { display: block; font-size: 12.5px; color: var(--muted); } .order-eta b { color: var(--ink); font-size: 15px; } .order-eta .badge { background: var(--surface); }
+.order-block { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border-subtle); } .order-block h3 { margin: 0; font: 600 14px var(--font-body); }
+.order-block .ship-to { line-height: 1.55; } .order-block .ship-to b { color: var(--ink); }
+.track { list-style: none; margin: 4px 0 0; padding: 0; }
+.track li { position: relative; display: flex; gap: 14px; padding-bottom: 20px; color: var(--muted); } .track li:last-child { padding-bottom: 0; }
+.track li:not(:last-child)::before { content: ""; position: absolute; left: 12px; top: 26px; bottom: 0; width: 2px; background: var(--border); } .track li.done:not(.now):not(:last-child)::before { background: var(--ok); }
+.track-dot { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); }
+.track li.done .track-dot { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); } .track li.now .track-dot { box-shadow: 0 0 0 4px var(--ok-soft); }
+.track b { display: block; font-size: 14px; font-weight: 500; } .track li.done b { color: var(--ink); } .track li.now b { font-weight: 700; } .track small { font-size: 12.5px; }
+.order-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.order-list button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 14px; text-align: left; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); color: var(--ink); } .order-list button:hover { border-color: var(--accent); }
+.order-list div { flex: 1; min-width: 0; } .order-list b { display: block; font-size: 14px; } .order-list small { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .order-tick { animation: none; } }
+.prefs-hide { grid-column: 1 / -1; margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 132px; overflow-y: auto; } .prefs-hide legend { margin-bottom: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.prefs-hide .chip { font-size: 12px; padding: 4px 10px; } .prefs-hide .chip.active { text-decoration: line-through; }
+.applied { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: var(--muted); font-size: 12.5px; }

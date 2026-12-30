@@ -12,7 +12,7 @@ from zaldi.db import connect
 # Words customers use that differ from the catalogue's vocabulary.
 CATEGORY_SYNONYMS = {
     "sari": "Saree", "lehnga": "Lehenga", "ghagra": "Lehenga", "shoes": "Footwear", "sandals": "Footwear",
-    "juttis": "Footwear", "jutti": "Footwear", "mojari": "Footwear", "jewelry": "Jewellery", "jewellery": "Jewellery",
+    "juttis": "Footwear", "jutti": "Footwear", "mojari": "Footwear", "chappal": "Footwear", "jewelry": "Jewellery", "jewellery": "Jewellery",
     "necklace": "Jewellery", "earrings": "Jewellery", "pants": "Bottomwear", "trousers": "Bottomwear",
     "palazzo": "Bottomwear", "churidar": "Bottomwear", "shirts": "Shirt", "blazer": "Jacket", "coat": "Jacket",
     "dupattas": "Dupatta", "stole": "Dupatta",

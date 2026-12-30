@@ -5,7 +5,7 @@ from flask import Blueprint, jsonify, request
 
 from zaldi.checkout import handshake
 from zaldi.errors import ValidationError
-from zaldi.services import cart, preferences
+from zaldi.services import cart, orders, preferences
 
 bp = Blueprint("shop", __name__)
 SESSION_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
@@ -60,6 +60,11 @@ def get_preferences():
     return jsonify(preferences.get_preferences(session_id()))
 
 
+@bp.get("/brands")
+def get_brands():
+    return jsonify(preferences.brands())
+
+
 @bp.put("/preferences")
 def put_preferences():
     return jsonify(preferences.save_preferences(session_id(), _json()))
@@ -74,9 +79,21 @@ def prepare():
 
 @bp.post("/checkout/confirm")
 def confirm():
-    return jsonify(handshake.confirm(session_id(), str(_json().get("token", ""))))
+    sid = session_id()
+    done = handshake.confirm(sid, str(_json().get("token", "")))
+    return jsonify(done | {"order": orders.track(sid, done["order_id"])})
 
 
 @bp.post("/checkout/cancel")
 def cancel():
     return jsonify(handshake.cancel(session_id(), str(_json().get("token", ""))))
+
+
+@bp.get("/orders")
+def list_orders():
+    return jsonify(orders.for_shopper(session_id()))
+
+
+@bp.get("/orders/<order_id>")
+def track_order(order_id: str):
+    return jsonify(orders.track(session_id(), order_id))

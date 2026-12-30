@@ -1,10 +1,10 @@
 """Admin-only endpoints: token check, dashboard data, site settings and assistant prompts."""
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
 from zaldi.api.auth import admin_required
 from zaldi.api.ratelimit import rate_limited
 from zaldi.db import chat_log_repo
-from zaldi.services import ai_key, prompt_service, site_config, store_settings
+from zaldi.services import ai_key, orders, prompt_service, site_config, store_settings
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 RECENT_CHATS = 20
@@ -21,6 +21,19 @@ def login():
 @admin_required
 def get_stats():
     return jsonify(chat_log_repo.stats() | {"recent_chats": chat_log_repo.recent_logs(RECENT_CHATS)})
+
+
+@bp.get("/orders")
+@admin_required
+def get_orders():
+    account = g.get("account")
+    return jsonify(orders.for_store(full_address=not account or account["role"] != "viewer"))  # a viewer cannot ship, so sees masked phones
+
+
+@bp.put("/orders/<order_id>")
+@admin_required
+def put_order(order_id: str):
+    return jsonify(orders.set_stage(order_id, str((request.get_json(silent=True) or {}).get("stage", ""))))
 
 
 @bp.get("/settings")

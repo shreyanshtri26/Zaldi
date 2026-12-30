@@ -9,6 +9,7 @@ the delivery address is never taken in chat (the UI collects it in a separate fo
 import logging
 import re
 import time
+from dataclasses import replace
 from datetime import date
 
 from zaldi import config
@@ -113,6 +114,9 @@ def _discover(query: str, session_id: str) -> dict:
     policy_only = bool(POLICY_WORDS.search(query)) and asked.is_empty()  # "Is COD available?" names no product
     filters = merge_defaults(asked, preferences.preference_filters(session_id))
     products, dropped = ([], []) if policy_only else search(query, filters)
+    if not products and not policy_only and asked.max_price is None and filters.max_price is not None:
+        products, dropped = search(query, replace(filters, max_price=None))  # only the saved budget is in the way: show what there is and say so
+        dropped = dropped + [preferences.SAVED_BUDGET] if products else dropped
     cart.remember_results(session_id, [p["id"] for p in products])
     policies: list[str] = []
     if POLICY_WORDS.search(query) or not products:
@@ -342,6 +346,9 @@ def handle_query(query: str, session_id: str = "anonymous", image: tuple[bytes, 
     else:
         result = _chitchat(text)
 
+    if result.get("products") and not external:
+        if used := preferences.applied(session_id, extract_filters(text), result.get("relaxed") or ()):
+            result["applied"] = used  # shown under the reply, so saved preferences never narrow a search unnoticed
     if "quick_replies" not in result and result.get("products"):
         result["quick_replies"] = _followups(result["products"])
         if not result["quick_replies"]:
