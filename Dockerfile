@@ -12,6 +12,8 @@ ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PORT=8000 PLAYWRIGHT_BROWSERS_PATH=/ms
     STOREFRONT_URL=http://127.0.0.1:8000 BROWSER_NO_SANDBOX=1
 WORKDIR /app
 COPY requirements.txt ./
+# libatomic1: Playwright's bundled Node needs it to start, even to install its other system packages
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
 RUN pip install -r requirements.txt gunicorn \
  && playwright install --with-deps chromium && chmod -R a+rX /ms-playwright
 COPY zaldi/ ./zaldi/
