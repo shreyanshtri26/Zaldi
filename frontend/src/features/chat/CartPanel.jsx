@@ -55,7 +55,7 @@ export default function CartPanel({ cart, onCart, onClose, startAt = "cart" }) {
   };
   const confirm = async () => {
     const done = await run(() => confirmCheckout(order.token));
-    if (done) { setPlaced(done.order); setStep("done"); onCart({ ...cart, items: [], item_count: 0, subtotal: 0, discount: 0, shipping: 0, total: 0 }); }
+    if (done) { setOrder({ ...order, ...done }); setPlaced(done.order || null); setStep("done"); onCart({ ...cart, items: [], item_count: 0, subtotal: 0, discount: 0, shipping: 0, total: 0 }); }
   };
   const openOrders = () => { setOrders(null); setStep("orders"); run(listOrders).then((all) => setOrders(all || [])); };
   // Show what is known at once, then the latest stage from the store.
@@ -137,7 +137,9 @@ export default function CartPanel({ cart, onCart, onClose, startAt = "cart" }) {
             </>
           )}
 
-          {step === "done" && <OrderPlaced order={placed} Totals={Totals} />}
+          {step === "done" && (placed ? <OrderPlaced order={placed} Totals={Totals} /> : ( // an API one version behind sends no order details
+            <div className="approval ok"><b><Icon name="check" size={15} /> Order {order.order_id} confirmed</b><p>{order.message}</p></div>
+          ))}
           {step === "orders" && <OrderList orders={orders} onOpen={track} />}
           {step === "track" && <TrackOrder order={placed} Totals={Totals} />}
         </div>
@@ -146,7 +148,7 @@ export default function CartPanel({ cart, onCart, onClose, startAt = "cart" }) {
           {step === "cart" && cart.items.length > 0 && <button className="btn" onClick={() => setStep("address")}>Checkout · {inr(cart.total)}</button>}
           {step === "address" && <><button type="button" className="btn ghost" onClick={() => setStep("cart")}>Back</button><button className="btn" form="address-form">Prepare my order</button></>}
           {step === "review" && <><button className="btn ghost" onClick={cancel}>Cancel</button><button className="btn" onClick={confirm}>Confirm order · {inr(order.totals.total)}</button></>}
-          {step === "done" && <><button className="btn ghost" onClick={onClose}>Continue shopping</button><button className="btn" onClick={() => track(placed)}>Track order</button></>}
+          {step === "done" && <><button className="btn ghost" onClick={onClose}>Continue shopping</button>{placed && <button className="btn" onClick={() => track(placed)}>Track order</button>}</>}
           {step === "orders" && <button className="btn ghost" onClick={() => { setError(""); setStep("cart"); }}>Back to cart</button>}
           {step === "track" && <><button className="btn ghost" onClick={openOrders}>All orders</button><button className="btn" onClick={() => track(placed)}>Refresh</button></>}
         </footer>
